@@ -18,6 +18,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   comparison, per-page queries, URL inspection (single, batch, indexing audit),
   sitemaps, reauthentication
 - `GSC_DATA_STATE` and `GSC_ALLOW_DESTRUCTIVE` guards
+- Streamable HTTP transport (`MCP_TRANSPORT=http`, stateless, `POST /mcp`) with
+  an optional bearer token and a hard refusal to bind non-loopback without one
 
 ### Changed
 

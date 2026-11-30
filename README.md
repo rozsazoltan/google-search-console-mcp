@@ -62,10 +62,37 @@ contents):
 }
 ```
 
+## Remote / HTTP
+
+By default the server talks stdio. To host it, switch to Streamable HTTP:
+
+```bash
+MCP_TRANSPORT=http MCP_HOST=127.0.0.1 MCP_PORT=3001 npx -y mcp-search-console@latest
+```
+
+The endpoint is `http://127.0.0.1:3001/mcp`. Each request is independent
+(stateless), so no session ID is required.
+
+Binding anything other than loopback requires `MCP_AUTH_TOKEN`; the server
+refuses to start otherwise, because the port carries your Search Console data:
+
+```bash
+MCP_TRANSPORT=http MCP_HOST=0.0.0.0 MCP_PORT=3001 MCP_AUTH_TOKEN=$(openssl rand -hex 32) \
+  npx -y mcp-search-console@latest
+```
+
+Clients then send `Authorization: Bearer <token>`. `MCP_TRANSPORT=sse` is
+accepted as a legacy alias and serves Streamable HTTP, since SSE itself is
+deprecated in the MCP spec.
+
 ## Configuration
 
 | Variable | Default | Description |
 |---|---|---|
+| `MCP_TRANSPORT` | `stdio` | `http` serves Streamable HTTP at `/mcp` |
+| `MCP_HOST` | `127.0.0.1` | Bind address for `MCP_TRANSPORT=http` |
+| `MCP_PORT` | `3001` | Port for `MCP_TRANSPORT=http` |
+| `MCP_AUTH_TOKEN` | — | Bearer token; required for non-loopback binds |
 | `GSC_OAUTH_CLIENT_SECRETS_FILE` | `client_secrets.json` next to the script | OAuth client secrets path |
 | `GSC_OAUTH_CLIENT_SECRETS` | — | OAuth client secrets as raw JSON |
 | `GSC_OAUTH_MODE` | `local` | `headless` = no browser; use `start_oauth` / `complete_oauth` |

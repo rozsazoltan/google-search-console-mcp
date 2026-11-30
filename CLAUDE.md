@@ -8,7 +8,8 @@ MCP server that connects Google Search Console to AI assistants.
 TypeScript, official MCP SDK (`@modelcontextprotocol/sdk`), official Google
 client (`@googleapis/searchconsole`). Distributed through npm, run with `npx`.
 
-- `src/index.ts` — stdio entry point
+- `src/index.ts` — entry point; picks stdio or HTTP from `MCP_TRANSPORT`
+- `src/http.ts` — stateless Streamable HTTP endpoint (one server per request)
 - `src/server.ts` — registers every tool
 - `src/config.ts` — environment parsing and paths
 - `src/auth.ts` — service account, browser OAuth, headless OAuth, token store
@@ -50,6 +51,10 @@ Set `GSC_SKIP_OAUTH=true` to force service account mode.
 | `GSC_OAUTH_CLIENT_SECRETS` | — | OAuth client secrets as raw JSON |
 | `GSC_SKIP_OAUTH` | `false` | Skip OAuth and use the service account only |
 | `GSC_CONFIG_DIR` | platform config dir | Where `token.json` lives |
+| `MCP_TRANSPORT` | `stdio` | `http` serves Streamable HTTP at `POST /mcp`, stateless |
+| `MCP_HOST` | `127.0.0.1` | Bind address; non-loopback requires `MCP_AUTH_TOKEN` |
+| `MCP_PORT` | `3001` | HTTP port |
+| `MCP_AUTH_TOKEN` | — | Bearer token checked on every HTTP request |
 
 ## Adding a new tool
 
