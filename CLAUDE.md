@@ -99,5 +99,13 @@ needed — they cover pure helpers (code extraction, error mapping, result shapi
 
 ## Release
 
-`pnpm build` then `npm publish`. The package ships `dist/` only; `bin` points at
-`dist/index.js`.
+Trigger `.github/workflows/release.yml` from the Actions tab and pick `patch`,
+`minor` or `major`. It hands the work to two commands in `scripts/release.mjs`:
+`prepare` (guards, bump, GITHUB_OUTPUT) and `stage` (tag checks). The version
+bump also updates both plugin manifests. The package ships `dist/` only; `bin`
+points at `dist/index.js`.
+
+Releases go through `npm stage publish`, so the version waits for approval on
+npmjs.com. npm authentication is OIDC trusted publishing — do not add an
+`NPM_TOKEN` secret. The first version is published by hand: npm only offers the
+trusted-publisher setting for a package that already exists.

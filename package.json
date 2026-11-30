@@ -1,5 +1,5 @@
 {
-  "name": "mcp-search-console",
+  "name": "@rozsazoltan/google-search-console-mcp",
   "version": "0.1.0",
   "description": "Google Search Console MCP server",
   "license": "AGPL-3.0-or-later",
@@ -20,12 +20,15 @@
   ],
   "type": "module",
   "bin": {
-    "mcp-search-console": "dist/index.js"
+    "google-search-console-mcp": "dist/index.js"
   },
   "main": "dist/index.js",
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22.18"
   },

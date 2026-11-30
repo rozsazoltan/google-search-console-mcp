@@ -1,5 +1,5 @@
 {
-  "name": "mcp-search-console",
+  "name": "google-search-console-mcp",
   "displayName": "Search Console MCP",
   "version": "0.1.0",
   "description": "Connect Google Search Console to Claude Code. Query SEO data, inspect URLs, audit indexing, and identify content opportunities through natural language.",
@@ -9,7 +9,13 @@
   "license": "AGPL-3.0-or-later",
   "homepage": "https://github.com/rozsazoltan/google-search-console-mcp",
   "repository": "https://github.com/rozsazoltan/google-search-console-mcp",
-  "keywords": ["seo", "google-search-console", "analytics", "mcp", "gsc"],
+  "keywords": [
+    "seo",
+    "google-search-console",
+    "analytics",
+    "mcp",
+    "gsc"
+  ],
   "skills": "./skills/",
   "mcpServers": "./.mcp.json"
 }

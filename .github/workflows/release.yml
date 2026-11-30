@@ -1,0 +1,121 @@
+name: Release
+
+# Pick a bump: the run bumps the version, pushes the commit and the tag to
+# master, then dispatches the stage run. The stage run uploads the package to
+# npm, where it waits for your approval at
+# https://www.npmjs.com/settings/rozsazoltan/staged-packages
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: "Bump SemVer, or stage the version already committed on master"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - current
+        default: patch
+
+permissions:
+  actions: write
+  contents: write
+  id-token: write
+
+concurrency:
+  # Separate groups: a bump run queued next must never cancel the stage run it
+  # dispatched a moment earlier.
+  group: release-${{ inputs.release_type == 'current' && 'stage' || 'prepare' }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'rozsazoltan/google-search-console-mcp' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+
+      # Staged publishing and OIDC trusted publishing both need npm 11.15 or newer.
+      - name: Use npm with staged publishing
+        run: npm install --global 'npm@^11.15.0'
+
+      - run: pnpm install --frozen-lockfile
+
+      # ---------------- prepare ----------------
+
+      - name: Bump the version
+        id: bump
+        if: inputs.release_type != 'current'
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
+        run: node scripts/release.mjs prepare "$RELEASE_TYPE"
+
+      - name: Check and pack the package
+        run: |
+          pnpm typecheck
+          pnpm test
+          npm pack --dry-run
+
+      - name: Commit, tag and push
+        if: inputs.release_type != 'current'
+        env:
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "chore(release): v$VERSION"
+          git tag -a "v$VERSION" -m "v$VERSION"
+          git push origin HEAD:refs/heads/master "refs/tags/v$VERSION"
+
+      - name: Dispatch the stage run
+        if: inputs.release_type != 'current'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          gh workflow run release.yml --ref master -f release_type=current
+          {
+            echo '### Release prepared'
+            echo ''
+            echo "- Bumped to v$VERSION, pushed the commit and the tag to master"
+            echo '- Dispatched the stage run; npm approval stays manual'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # ---------------- stage ----------------
+
+      - name: Check the committed release
+        id: stage
+        if: inputs.release_type == 'current'
+        run: node scripts/release.mjs stage
+
+      - name: Stage the package for npm approval
+        if: inputs.release_type == 'current'
+        env:
+          VERSION: ${{ steps.stage.outputs.version }}
+        run: |
+          npm stage publish --provenance --tag latest
+          {
+            echo '### Package staged'
+            echo ''
+            echo "- v$VERSION is waiting for approval at https://www.npmjs.com/settings/rozsazoltan/staged-packages"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create the GitHub release
+        if: inputs.release_type == 'current'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.stage.outputs.version }}
+        run: gh release view "v$VERSION" >/dev/null 2>&1 || gh release create "v$VERSION" --verify-tag --generate-notes --title "v$VERSION"

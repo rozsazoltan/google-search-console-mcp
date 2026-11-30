@@ -11,9 +11,9 @@ it.
 ```json
 {
   "mcpServers": {
-    "mcp-search-console": {
+    "google-search-console-mcp": {
       "command": "npx",
-      "args": ["-y", "mcp-search-console@latest"]
+      "args": ["-y", "@rozsazoltan/google-search-console-mcp@latest"]
     }
   }
 }
@@ -22,7 +22,7 @@ it.
 Or run it directly:
 
 ```bash
-npx -y mcp-search-console@latest
+npx -y @rozsazoltan/google-search-console-mcp@latest
 ```
 
 ## Authentication
@@ -33,7 +33,7 @@ Two modes, tried in order.
 Cloud Console, download `client_secrets.json`, and point the server at it:
 
 ```bash
-GSC_OAUTH_CLIENT_SECRETS_FILE=/absolute/path/client_secrets.json npx -y mcp-search-console@latest
+GSC_OAUTH_CLIENT_SECRETS_FILE=/absolute/path/client_secrets.json npx -y @rozsazoltan/google-search-console-mcp@latest
 ```
 
 On first use a browser window opens. The token is stored in the user config
@@ -43,7 +43,7 @@ on macOS, `~/.config/mcp-gsc` on Linux) and refreshes automatically.
 **Headless** — for hosts without a browser, or a container:
 
 ```bash
-GSC_OAUTH_MODE=headless GSC_OAUTH_CLIENT_SECRETS_FILE=/abs/client_secrets.json npx -y mcp-search-console@latest
+GSC_OAUTH_MODE=headless GSC_OAUTH_CLIENT_SECRETS_FILE=/abs/client_secrets.json npx -y @rozsazoltan/google-search-console-mcp@latest
 ```
 
 Call `start_oauth` to get an authorization URL, open it anywhere, then call
@@ -67,7 +67,7 @@ contents):
 By default the server talks stdio. To host it, switch to Streamable HTTP:
 
 ```bash
-MCP_TRANSPORT=http MCP_HOST=127.0.0.1 MCP_PORT=3001 npx -y mcp-search-console@latest
+MCP_TRANSPORT=http MCP_HOST=127.0.0.1 MCP_PORT=3001 npx -y @rozsazoltan/google-search-console-mcp@latest
 ```
 
 The endpoint is `http://127.0.0.1:3001/mcp`. Each request is independent
@@ -78,7 +78,7 @@ refuses to start otherwise, because the port carries your Search Console data:
 
 ```bash
 MCP_TRANSPORT=http MCP_HOST=0.0.0.0 MCP_PORT=3001 MCP_AUTH_TOKEN=$(openssl rand -hex 32) \
-  npx -y mcp-search-console@latest
+  npx -y @rozsazoltan/google-search-console-mcp@latest
 ```
 
 Clients then send `Authorization: Bearer <token>`. `MCP_TRANSPORT=sse` is
@@ -132,6 +132,24 @@ pnpm install
 pnpm build
 pnpm test
 ```
+
+## Release
+
+Actions → *Release* → *Run workflow*, then pick `patch`, `minor` or `major`. The
+run bumps the version, runs the checks, pushes the commit and the tag to
+`master`, and dispatches a second run that uploads the package to npm as a
+staged release. Approve it at
+[npm staged packages](https://www.npmjs.com/settings/rozsazoltan/staged-packages);
+until you do, the version stays unpublished.
+
+`current` stages the version already committed on `master`, which is the retry
+path when the stage run failed after the tag was pushed.
+
+Authentication uses npm trusted publishing (OIDC), so the repository holds no
+npm token. The very first version has to be published by hand, because npm only
+lets you trust this repository once the package exists; after that the workflow
+does the rest. The version arithmetic and the preflight guards live in
+`scripts/release.mjs`.
 
 ## Acknowledgements
 

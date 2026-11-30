@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "mcp-search-console": {
+    "google-search-console-mcp": {
       "command": "npx",
-      "args": ["-y", "mcp-search-console@latest"],
+      "args": ["-y", "@rozsazoltan/google-search-console-mcp@latest"],
       "env": {
         "GSC_OAUTH_CLIENT_SECRETS_FILE": "",
         "GSC_DATA_STATE": "all"
