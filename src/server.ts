@@ -3,12 +3,18 @@ import { completeOAuth, reauthenticate, startOAuth } from "./auth.js";
 import { z } from "zod";
 import { text } from "./result.js";
 import { registerAuthTools, registerPropertyTools } from "./tools/properties.js";
+import { registerAnalyticsTools } from "./tools/analytics.js";
+import { registerInspectionTools } from "./tools/inspection.js";
+import { registerSitemapTools } from "./tools/sitemaps.js";
 
 export function createServer(): McpServer {
   const server = new McpServer({ name: "gsc-server", version: "0.1.0" });
 
   registerAuthTools(server);
   registerPropertyTools(server);
+  registerAnalyticsTools(server);
+  registerInspectionTools(server);
+  registerSitemapTools(server);
 
   server.registerTool(
     "start_oauth",

@@ -205,7 +205,8 @@ export async function startOAuth(): Promise<string> {
 
 export function extractAuthCode(value: string): string {
   const trimmed = value.trim();
-  if (!trimmed.includes("code=")) return trimmed;
+  // A bare code contains neither "?" nor "="; anything else is a redirect URL.
+  if (!trimmed.includes("?") && !trimmed.includes("code=")) return trimmed;
   const query = trimmed.includes("?") ? trimmed.slice(trimmed.indexOf("?") + 1) : trimmed;
   const params = new URLSearchParams(query);
   const error = params.get("error");
