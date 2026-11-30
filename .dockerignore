@@ -1,0 +1,11 @@
+# Credential files — never bake secrets into the image
+token.json
+client_secrets.json
+service_account_credentials.json
+
+# Python cache
+*.pyc
+__pycache__/
+*.egg-info/
+dist/
+.venv/
