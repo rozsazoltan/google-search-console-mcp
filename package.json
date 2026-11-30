@@ -1,11 +1,26 @@
 {
-  "name": "gsc-mcp",
+  "name": "mcp-search-console",
   "version": "0.1.0",
   "description": "Google Search Console MCP server",
   "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Rózsa Zoltán"
+  },
+  "homepage": "https://github.com/rozsazoltan/google-search-console-mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rozsazoltan/google-search-console-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "google-search-console",
+    "seo",
+    "gsc",
+    "analytics"
+  ],
   "type": "module",
   "bin": {
-    "gsc-mcp": "dist/index.js"
+    "mcp-search-console": "dist/index.js"
   },
   "main": "dist/index.js",
   "files": [

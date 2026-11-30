@@ -1,5 +1,111 @@
 # Google Search Console MCP
 
+MCP server that connects Google Search Console to AI assistants: query SEO data,
+inspect URLs, audit indexing and manage sitemaps through natural language.
+
+Runs on Node 22.18 or newer. No Python, no build step for users — `npx` fetches
+it.
+
+## Install
+
+```json
+{
+  "mcpServers": {
+    "mcp-search-console": {
+      "command": "npx",
+      "args": ["-y", "mcp-search-console@latest"]
+    }
+  }
+}
+```
+
+Or run it directly:
+
+```bash
+npx -y mcp-search-console@latest
+```
+
+## Authentication
+
+Two modes, tried in order.
+
+**OAuth (default)** — create an OAuth client (type: Desktop app) in the Google
+Cloud Console, download `client_secrets.json`, and point the server at it:
+
+```bash
+GSC_OAUTH_CLIENT_SECRETS_FILE=/absolute/path/client_secrets.json npx -y mcp-search-console@latest
+```
+
+On first use a browser window opens. The token is stored in the user config
+directory (`%LOCALAPPDATA%\mcp-gsc` on Windows, `~/Library/Application Support/mcp-gsc`
+on macOS, `~/.config/mcp-gsc` on Linux) and refreshes automatically.
+
+**Headless** — for hosts without a browser, or a container:
+
+```bash
+GSC_OAUTH_MODE=headless GSC_OAUTH_CLIENT_SECRETS_FILE=/abs/client_secrets.json npx -y mcp-search-console@latest
+```
+
+Call `start_oauth` to get an authorization URL, open it anywhere, then call
+`complete_oauth` with the code (or the whole redirect URL) copied from the
+browser. Google no longer supports the OOB copy/paste redirect, so the browser
+lands on a `localhost` page that fails to load while the code stays in the
+address bar.
+
+**Service account** — set `GSC_CREDENTIALS_PATH` to the key file, or inline it
+with `GSC_CREDENTIALS` (raw JSON, recommended for hosts that substitute file
+contents):
+
+```json
+"env": {
+  "GSC_CREDENTIALS": "{file:~/Documents/service-account.json}"
+}
+```
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `GSC_OAUTH_CLIENT_SECRETS_FILE` | `client_secrets.json` next to the script | OAuth client secrets path |
+| `GSC_OAUTH_CLIENT_SECRETS` | — | OAuth client secrets as raw JSON |
+| `GSC_OAUTH_MODE` | `local` | `headless` = no browser; use `start_oauth` / `complete_oauth` |
+| `GSC_CREDENTIALS_PATH` | — | Service account key path |
+| `GSC_CREDENTIALS` | — | Service account key as raw JSON; wins over the path |
+| `GSC_SKIP_OAUTH` | `false` | Skip OAuth and use the service account only |
+| `GSC_DATA_STATE` | `all` | `all` matches the GSC dashboard; `final` is confirmed data only (2–3 day lag) |
+| `GSC_ALLOW_DESTRUCTIVE` | `false` | Enable `add_site`, `delete_site`, `delete_sitemap` |
+| `GSC_CONFIG_DIR` | platform config dir | Override where `token.json` is stored |
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `get_capabilities` | List tools and auth status (start here) |
+| `list_properties` | All properties with permission levels |
+| `get_site_details` | Verification and ownership details |
+| `get_search_analytics` | Top queries/pages with clicks, impressions, CTR, position |
+| `get_performance_overview` | Totals plus a daily trend |
+| `get_advanced_search_analytics` | Filters, sorting and pagination up to 25 000 rows |
+| `get_search_by_page_query` | Queries driving traffic to one page |
+| `compare_search_periods` | Two periods side by side, with deltas |
+| `inspect_url_enhanced` | Index status, canonical, rich results |
+| `batch_url_inspection` | Up to 10 URLs at once |
+| `check_indexing_issues` | Indexing problems grouped by category |
+| `get_sitemaps`, `list_sitemaps_enhanced` | Sitemaps with status, errors and warnings |
+| `get_sitemap_details` | One sitemap in detail |
+| `submit_sitemap` | Submit or resubmit a sitemap |
+| `delete_sitemap`, `manage_sitemaps` | Delete (destructive) or dispatch by action |
+| `add_site`, `delete_site` | Property management (destructive) |
+| `reauthenticate`, `start_oauth`, `complete_oauth` | Authentication flows |
+
+## Development
+
+```bash
+pnpm install
+pnpm build
+pnpm test
+```
+
 ## Acknowledgements
 
 This project builds on [mcp-gsc](https://github.com/AminForou/mcp-gsc) by Amin

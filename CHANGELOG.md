@@ -1,12 +1,26 @@
 # Changelog
 
-## 2026-04-13
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-- Bump all Python dependencies to their latest minor/patch versions via `uv lock --upgrade` (thanks @Herriaan, #24)
-  - google-api-python-client 2.163.0 -> 2.194.0
-  - google-auth 2.38.0 -> 2.49.2
-  - google-auth-httplib2 0.2.0 -> 0.3.1
-  - google-auth-oauthlib 1.2.1 -> 1.3.1
-  - mcp 1.3.0 -> 1.27.2
-  - pydantic 2.10.6 -> 2.13.4
-  - plus various transitive dependencies
+## [0.1.0] - 2026-11-30
+
+### Added
+
+- TypeScript MCP server (official MCP SDK) distributed through npm and run with
+  `npx`, replacing the Python implementation
+- OAuth with a loopback browser flow, and `GSC_OAUTH_MODE=headless` with
+  `start_oauth` / `complete_oauth` (PKCE S256, pasted redirect URL)
+- Service account auth via `GSC_CREDENTIALS_PATH`, plus raw JSON through
+  `GSC_CREDENTIALS` and `GSC_OAUTH_CLIENT_SECRETS`
+- 22 tools: properties, search analytics, pagination and filters, period
+  comparison, per-page queries, URL inspection (single, batch, indexing audit),
+  sitemaps, reauthentication
+- `GSC_DATA_STATE` and `GSC_ALLOW_DESTRUCTIVE` guards
+
+### Changed
+
+- License is AGPL-3.0-or-later
+- Token storage moved to the platform config directory (`GSC_CONFIG_DIR` to
+  override)
