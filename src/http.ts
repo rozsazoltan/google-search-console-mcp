@@ -11,6 +11,8 @@ function equal(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+// The SDK accepts a pre-parsed body, but node:http hands us a stream. Cap it so a
+// stray upload cannot eat memory in a long-running hosted server.
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -77,6 +79,8 @@ export async function startHttpServer({ host, port, token }: HttpOptions): Promi
         return;
       }
 
+      // Stateless on purpose: a fresh server per request means no session table,
+      // no sticky routing and nothing to leak between clients.
       const server = createServer();
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       res.on("close", () => {

@@ -7,6 +7,8 @@ import { registerAnalyticsTools } from "./tools/analytics.js";
 import { registerInspectionTools } from "./tools/inspection.js";
 import { registerSitemapTools } from "./tools/sitemaps.js";
 
+// One factory, used by both transports: stdio builds it once, HTTP builds one per
+// request so no tool state can leak between callers.
 export function createServer(): McpServer {
   const server = new McpServer({ name: "gsc-server", version: "0.1.0" });
 

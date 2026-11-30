@@ -19,6 +19,8 @@ function formatDateTime(raw: string | null | undefined): string | null {
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
 }
 
+// contents[] holds one entry per content type (web, image, video, news). Only the
+// web entry means indexable pages, so it is the one worth reporting.
 function webContentCount(sitemap: Record<string, any>): string | null {
   const web = (sitemap.contents ?? []).find((content: any) => content.type === "web");
   return web?.submitted ?? null;
@@ -39,6 +41,8 @@ async function listSitemaps(siteUrl: string, sitemapIndex?: string): Promise<str
     const list = sitemaps.map((sitemap) => {
       const errors = Number(sitemap.errors ?? 0);
       const warnings = Number(sitemap.warnings ?? 0);
+      // GSC reports counts, not a verdict, and a warning stops mattering once
+      // there are errors, so errors win the label.
       const status = errors > 0 ? "Has errors" : warnings > 0 ? "Has warnings" : "Valid";
       return {
         path: sitemap.path ?? "Unknown",
@@ -97,6 +101,9 @@ async function getSitemapDetails(siteUrl: string, sitemapUrl: string): Promise<s
 async function submitSitemap(siteUrl: string, sitemapUrl: string): Promise<string> {
   try {
     const service = await getGscService();
+    // submit() answers with an empty 204, so read the sitemap back to report a
+    // real submission time. Right after submitting it may 404 while Google
+    // queues it, hence the fallback below.
     await service.sitemaps.submit({ siteUrl, feedpath: sitemapUrl });
 
     try {
@@ -122,6 +129,8 @@ async function deleteSitemap(siteUrl: string, sitemapUrl: string): Promise<strin
   }
   try {
     const service = await getGscService();
+    // delete() on an unknown sitemap fails with a bare 404 that reads like an
+    // error; check first so the message says what actually happened.
     try {
       await service.sitemaps.get({ siteUrl, feedpath: sitemapUrl });
     } catch (error) {

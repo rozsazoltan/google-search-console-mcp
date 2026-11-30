@@ -22,6 +22,9 @@ export type ApiError = {
   reason: string;
 };
 
+// googleapis rejects with a gaxios error: the HTTP status hides under response.status,
+// while a thrown-in-code error carries it as code. Google's own wording lives inside
+// response.data.error, which is a string when the client did not parse it.
 export function toApiError(error: unknown): ApiError {
   const e = error as {
     response?: { status?: number; data?: unknown };
@@ -56,7 +59,12 @@ export function describeError(prefix: string, error: unknown): string {
   return status ? `Error ${prefix}: HTTP ${status} — ${message}` : `Error ${prefix}: ${message}`;
 }
 
-/** Shared mapping for the site add/delete calls, mirroring the Python server. */
+/**
+ * Shared mapping for the site add/delete calls, mirroring the Python server.
+ *
+ * Note the 409 and 404 branches return a bare predicate ("already added to Search
+ * Console.") so the caller can prefix the site URL and read as one sentence.
+ */
 export function siteMutationError(error: unknown, action: "add" | "remove"): string {
   const { status, message, reason } = toApiError(error);
   const verb = action === "add" ? "adding" : "removing";

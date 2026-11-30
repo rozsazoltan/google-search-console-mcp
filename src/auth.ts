@@ -29,6 +29,8 @@ type PendingOAuth = {
   redirectUri: string;
 };
 
+// Tool calls arrive one at a time, so the half-finished flow lives in a module
+// variable instead of a session store. Only one authorization can be in flight.
 let pendingOAuth: PendingOAuth | null = null;
 
 export function hasPendingOAuth(): boolean {
@@ -48,12 +50,17 @@ function readClientConfig(): ClientConfig {
     raw = JSON.parse(readFileSync(OAUTH_CLIENT_SECRETS_FILE, "utf8"));
   }
 
+  // Google puts desktop clients under "installed" and web clients under "web".
+  // A web client only works if its redirect URI is registered, so desktop is
+  // the shape we expect; the fallback keeps odd downloads working.
   const entry = (raw as Record<string, Record<string, unknown>>).installed ??
     (raw as Record<string, Record<string, unknown>>).web ?? {};
   const clientId = entry.client_id as string | undefined;
   if (!clientId) throw new Error("OAuth client secrets are missing client_id.");
   const clientSecret = (entry.client_secret as string | undefined) ?? "";
   const redirectUris = (entry.redirect_uris as string[] | undefined) ?? [];
+  // Google retired the OOB copy/paste redirect, so the only usable URIs are
+  // loopback ones. Prefer them over whatever else the file lists.
   const loopback = redirectUris.filter(
     (u) => u.startsWith("http://localhost") || u.startsWith("http://127.0.0.1"),
   );
@@ -99,6 +106,8 @@ export async function getOAuthClient(): Promise<OAuth2Client> {
   const creds = loadToken(client);
 
   if (creds) {
+    // One minute of slack: a token that dies mid-request is worse than a
+    // refresh we did not strictly need.
     const expired = typeof creds.expiry_date === "number" && creds.expiry_date < Date.now() + 60_000;
     if (!expired) return client;
 
@@ -128,6 +137,8 @@ async function runLocalFlow(config: ClientConfig): Promise<OAuth2Client> {
   const client = newOAuthClient(config);
   const { codeVerifier, codeChallenge } = await client.generateCodeVerifierAsync();
 
+  // Listen on an ephemeral port and hand Google that exact URL, so two servers
+  // started at once do not fight over 3001.
   const { code, redirectUri } = await new Promise<{ code: string; redirectUri: string }>((resolve, reject) => {
     let redirectUri = "";
     const server = createServer((req, res) => {
@@ -145,6 +156,9 @@ async function runLocalFlow(config: ClientConfig): Promise<OAuth2Client> {
       const address = server.address();
       const port = typeof address === "object" && address ? address.port : 0;
       redirectUri = `http://127.0.0.1:${port}`;
+      // access_type=offline gets a refresh token; prompt=consent forces Google
+      // to hand one out again on reauth, which it otherwise skips for a known
+      // account and leaves us with an hour-long token.
       const authUrl = client.generateAuthUrl({
         access_type: "offline",
         scope: SCOPES,
@@ -156,6 +170,7 @@ async function runLocalFlow(config: ClientConfig): Promise<OAuth2Client> {
       console.error(`Open this URL in your browser to authorize Google Search Console:\n${authUrl}`);
     });
 
+    // unref so a forgotten browser tab cannot keep the process alive.
     setTimeout(() => {
       server.close();
       reject(new Error("Timed out waiting for the browser authorization (5 minutes)."));
@@ -192,6 +207,7 @@ export async function startOAuth(): Promise<string> {
     code_challenge: codeChallenge,
   });
 
+  // The code verifier only exists here, so it has to survive until complete_oauth.
   pendingOAuth = { client, codeVerifier, redirectUri: config.redirectUri };
 
   return JSON.stringify({
@@ -242,6 +258,9 @@ export async function completeOAuth(authorizationCode: string): Promise<string> 
   }
 }
 
+// Hosts that inject secrets usually paste the key into an env var, so the raw
+// JSON wins over any file on disk. A broken value is a hard error: silently
+// falling back to a stale key file would be confusing.
 async function serviceAccountAuth(): Promise<searchconsole_v1.Searchconsole | null> {
   if (GSC_CREDENTIALS_JSON) {
     try {
@@ -265,6 +284,7 @@ async function serviceAccountAuth(): Promise<searchconsole_v1.Searchconsole | nu
       const auth = new GoogleAuth({ credentials, scopes: SCOPES });
       return searchconsole({ version: "v1", auth });
     } catch {
+      // Unparseable or incomplete key file: try the next candidate path.
       continue;
     }
   }
@@ -283,6 +303,9 @@ export async function getGscService(): Promise<searchconsole_v1.Searchconsole> {
     );
   }
 
+  // Headless always goes through OAuth first: the tools that complete the flow
+  // only make sense while no token exists, so a service account must not short
+  // circuit it.
   if (!SKIP_OAUTH || OAUTH_MODE === "headless") {
     try {
       const client = await getOAuthClient();

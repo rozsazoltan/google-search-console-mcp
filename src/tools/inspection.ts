@@ -6,8 +6,12 @@ import { text } from "../result.js";
 
 type Inspection = Record<string, any>;
 
+// The inspection API has a tight per-property quota, so batches trickle instead
+// of firing everything at once.
 const BATCH_CONCURRENCY = 10;
 
+// GSC returns full ISO timestamps; the minute is the useful part for a human or
+// a model, the seconds are noise. Non-dates are passed through untouched.
 function formatTime(value: string | null | undefined, withTime: boolean): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -20,6 +24,8 @@ function formatTime(value: string | null | undefined, withTime: boolean): string
 export function richResultsSummary(inspection: Inspection): Record<string, unknown> | null {
   const rich = inspection.richResultsResult;
   if (!rich) return null;
+  // richResultsResult nests types -> items -> issues. Flattened to one list, a
+  // model can read it without walking three levels.
   const detected: any[] = rich.detectedItems ?? [];
   return {
     verdict: rich.verdict ?? "UNKNOWN",
@@ -45,9 +51,12 @@ async function inspectOne(
   const { data } = await service.urlInspection.index.inspect({
     requestBody: { inspectionUrl: pageUrl, siteUrl },
   });
+  // An uninspected URL answers with no inspectionResult rather than an error.
   return (data as { inspectionResult?: Inspection }).inspectionResult ?? null;
 }
 
+// A fixed pool instead of Promise.all: results stay in input order, and the API
+// never sees more than `limit` requests at once.
 async function mapWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let next = 0;
@@ -198,18 +207,23 @@ export function registerInspectionTools(server: McpServer): void {
             const verdict = indexStatus.verdict ?? "UNKNOWN";
             const coverage = indexStatus.coverageState ?? "Unknown";
 
+            // GSC says the same thing two ways: a failing verdict, or a PASS with a
+            // coverage string like "Crawled - currently not indexed".
             if (verdict !== "PASS" || coverage.toLowerCase().includes("not indexed") || coverage.toLowerCase().includes("excluded")) {
               row.not_indexed = `${pageUrl} - ${coverage}`;
             } else {
               row.indexed = pageUrl;
             }
 
+            // Google picking a different canonical is the classic silent
+            // de-indexing cause, so it gets its own bucket.
             const googleCanonical = indexStatus.googleCanonical ?? "";
             const userCanonical = indexStatus.userCanonical ?? "";
             if (googleCanonical && userCanonical && googleCanonical !== userCanonical) {
               row.canonical_issues = `${pageUrl} - Google chose: ${googleCanonical} instead of user-declared: ${userCanonical}`;
             }
             if (indexStatus.robotsTxtState === "BLOCKED") row.robots_blocked = pageUrl;
+            // Anything but a clean fetch is worth surfacing, including SOFT_404.
             if ((indexStatus.pageFetchState ?? "") !== "SUCCESSFUL") {
               row.fetch_issues = `${pageUrl} - ${indexStatus.pageFetchState}`;
             }
@@ -226,6 +240,8 @@ export function registerInspectionTools(server: McpServer): void {
           fetch_issues: [],
           indexed: [],
         };
+        // One URL can land in several buckets (not indexed *and* canonical issue),
+        // so every non-null cell is pushed rather than the first match.
         for (const row of perUrl) {
           for (const [category, value] of Object.entries(row)) {
             if (value !== null) buckets[category]!.push(value);

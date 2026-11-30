@@ -15,6 +15,8 @@ export function registerAuthTools(server: McpServer): void {
       inputSchema: {},
     },
     async () => {
+      // Resolving the service is the only honest auth check: it runs the same
+      // path every other tool does, including a token refresh.
       let authStatus: string;
       try {
         await getGscService();
@@ -128,6 +130,8 @@ export function registerPropertyTools(server: McpServer): void {
       },
     },
     async ({ site_url }) => {
+      // Checked per call rather than at registration so the tool stays visible
+      // and can explain itself instead of silently missing.
       if (!ALLOW_DESTRUCTIVE) {
         return text(
           "Safety: add_site is a destructive operation that modifies your GSC account. Set GSC_ALLOW_DESTRUCTIVE=true in your environment to enable add/delete tools.",
@@ -141,6 +145,8 @@ export function registerPropertyTools(server: McpServer): void {
         if (data.permissionLevel) lines.push(`Permission level: ${data.permissionLevel}`);
         return text(lines.join("\n"));
       } catch (error) {
+        // "already added" is an expected answer, not a failure; fold the URL into
+        // the sentence so the reply reads like English.
         const mapped = siteMutationError(error, "add");
         return text(mapped.startsWith("already added") ? `Site ${site_url} ${mapped}` : mapped);
       }
@@ -158,6 +164,7 @@ export function registerPropertyTools(server: McpServer): void {
       },
     },
     async ({ site_url }) => {
+      // Same guard as add_site: deletion is irreversible for the property entry.
       if (!ALLOW_DESTRUCTIVE) {
         return text(
           "Safety: delete_site permanently removes a property from your GSC account. Set GSC_ALLOW_DESTRUCTIVE=true in your environment to enable add/delete tools.",

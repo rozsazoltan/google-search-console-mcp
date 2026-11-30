@@ -7,6 +7,9 @@ import { text } from "../result.js";
 
 type Field = { dimension: string; operator: string; expression: string };
 
+// GSC dates follow the property's reporting day, and "last 28 days" that a user
+// reads as local midnight is what they expect. Building the string in local time
+// avoids an off-by-one against UTC hosts.
 export function localDate(daysAgo = 0): string {
   const date = new Date();
   date.setDate(date.getDate() - daysAgo);
@@ -18,6 +21,8 @@ function splitDimensions(dimensions: string): string[] {
   return dimensions.split(",").map((d) => d.trim()).filter(Boolean);
 }
 
+// The API returns dimension values positionally in keys[], so the names from the
+// request are the only way to tell which value is a query and which is a page.
 function shapeRows(rows: any[], dimensions: string[]) {
   return rows.map((row) => {
     const entry: Record<string, unknown> = {};
@@ -112,6 +117,7 @@ export function registerAnalyticsTools(server: McpServer): void {
         const startDate = localDate(days);
         const endDate = localDate(0);
 
+        // Empty dimensions means "aggregate everything": one row of site totals.
         const { data: total } = await service.searchanalytics.query({
           siteUrl: site_url,
           requestBody: { startDate, endDate, dimensions: [], rowLimit: 1, dataState: DATA_STATE },
@@ -124,6 +130,7 @@ export function registerAnalyticsTools(server: McpServer): void {
         const totalRow = total.rows?.[0];
         if (!totalRow) return text(`No performance data available for ${site_url} in the last ${days} days.`);
 
+        // The API does not promise an order when a date dimension is requested.
         const dailyTrend = (byDate.rows ?? [])
           .slice()
           .sort((a, b) => String(a.keys?.[0]).localeCompare(String(b.keys?.[0])))
@@ -268,12 +275,17 @@ export function registerAnalyticsTools(server: McpServer): void {
         }
 
         const rows = shapeRows(data.rows, dimensionList) as Array<Record<string, any>>;
+        // The query API has no sort parameter and always returns rows by clicks,
+        // so any other ordering applies to this page only.
+        // shortcut: sorting is page-local until the API grows a sort field.
         const validMetrics = ["clicks", "impressions", "ctr", "position"];
         if (validMetrics.includes(sort_by)) {
           const direction = sort_direction.toLowerCase() === "ascending" ? 1 : -1;
           rows.sort((a, b) => (Number(a[sort_by]) - Number(b[sort_by])) * direction);
         }
 
+        // There is no total count in the response, so a full page is the only
+        // hint that more rows exist.
         const hasMore = data.rows.length === effectiveRowLimit;
         return text(
           JSON.stringify({
@@ -415,6 +427,7 @@ export function registerAnalyticsTools(server: McpServer): void {
           return text(`No data found for either period for ${site_url}.`);
         }
 
+        // Dimensions are not known ahead of time, so the key tuple is the identity.
         const keyOf = (row: any) => JSON.stringify(row.keys ?? []);
         const p1Map = new Map(p1Rows.map((row) => [keyOf(row), row]));
         const p2Map = new Map(p2Rows.map((row) => [keyOf(row), row]));
@@ -442,10 +455,13 @@ export function registerAnalyticsTools(server: McpServer): void {
             ctr_diff: round((p1.ctr ?? 0) - (p2.ctr ?? 0), 4),
             p1_position: round(p1.position ?? 0, 1),
             p2_position: round(p2.position ?? 0, 1),
+            // Position is inverted on purpose: a lower number is a better rank, so
+            // a positive diff means the site moved up.
             position_diff: round((p2.position ?? 0) - (p1.position ?? 0), 1),
           };
         });
 
+        // Biggest movers first, in either direction: losses matter as much as gains.
         comparison.sort((a, b) => Math.abs(b.click_diff) - Math.abs(a.click_diff));
         const shown = comparison.slice(0, limit);
 
