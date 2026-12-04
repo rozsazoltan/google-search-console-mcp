@@ -1,0 +1,52 @@
+{
+  "name": "@rozsazoltan/google-search-console-mcp",
+  "version": "0.1.0",
+  "description": "Google Search Console MCP server",
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Rózsa Zoltán"
+  },
+  "homepage": "https://github.com/rozsazoltan/google-search-console-mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rozsazoltan/google-search-console-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "google-search-console",
+    "seo",
+    "gsc",
+    "analytics"
+  ],
+  "type": "module",
+  "bin": {
+    "google-search-console-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -w",
+    "start": "node dist/index.js",
+    "test": "tsc -p tsconfig.json && node --test test/",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@googleapis/searchconsole": "^11.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "google-auth-library": "^11.3.4",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3"
+  }
+}
